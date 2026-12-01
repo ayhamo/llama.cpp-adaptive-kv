@@ -1,4 +1,4 @@
-# Fork-only workflow. Once a day it checks Raymond's adaptive-kv-stream-v2 branch.
+# Fork-only workflow. Once a day it checks Raymond's adaptive-kv-stream-v3 branch.
 # When upstream has a commit this fork has not released yet, it merges that commit
 # into this branch's patches (in the runner only, nothing is pushed), builds the
 # Windows CUDA llama-server for RTX 50 cards (sm_120) and publishes it as a release
@@ -26,7 +26,7 @@ concurrency:
 
 env:
   UPSTREAM_REPO: RaymondHuang210129/llama.cpp-adaptive-kv-streaming
-  UPSTREAM_BRANCH: feature/adaptive-kv-stream-v2
+  UPSTREAM_BRANCH: feature/adaptive-kv-stream-v3
   FA_QUANTS: "f16-f16;q8_0-q8_0;q8_0-q4_0;q8_0-q5_0;q5_0-q5_0;q5_0-q4_0;q5_1-q5_1;q4_0-q4_0"
 
 jobs:
