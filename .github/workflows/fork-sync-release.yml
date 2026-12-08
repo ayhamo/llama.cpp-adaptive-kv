@@ -1,6 +1,6 @@
-# Fork-only workflow. Once a day it checks Raymond's adaptive-kv-stream-v3 branch.
-# When upstream has a commit this fork has not released yet, it merges that commit
-# into this branch's patches (in the runner only, nothing is pushed), builds the
+# Fork-only workflow. Once a day it checks Raymond's releases. When he has published an
+# RTX 50 (sm120a) release for a commit this fork has not released yet, it merges that
+# commit into this branch's patches (in the runner only, nothing is pushed), builds the
 # Windows CUDA llama-server for RTX 50 cards (sm_120) and publishes it as a release
 # here. If the merge conflicts or the build fails, the run fails and nothing is
 # published.
@@ -26,7 +26,8 @@ concurrency:
 
 env:
   UPSTREAM_REPO: RaymondHuang210129/llama.cpp-adaptive-kv-streaming
-  UPSTREAM_BRANCH: feature/adaptive-kv-stream-v3
+  # Upstream release tags look like sm120a-<full commit sha>, one release per GPU arch.
+  UPSTREAM_RELEASE_PREFIX: sm120a-
   FA_QUANTS: "f16-f16;q8_0-q8_0;q8_0-q4_0;q8_0-q5_0;q5_0-q5_0;q5_0-q4_0;q5_1-q5_1;q4_0-q4_0"
 
 jobs:
@@ -37,16 +38,22 @@ jobs:
       tag: ${{ steps.ver.outputs.tag }}
       build: ${{ steps.ver.outputs.build }}
     steps:
-      - name: compare upstream head with fork releases
+      - name: compare upstream's latest release with fork releases
         id: ver
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          sha=$(gh api "repos/$UPSTREAM_REPO/commits/$UPSTREAM_BRANCH" --jq .sha)
+          utag=$(gh api "repos/$UPSTREAM_REPO/releases?per_page=50"             --jq "[.[] | select(.draft | not) | select(.tag_name | startswith(\"$UPSTREAM_RELEASE_PREFIX\"))][0].tag_name // empty")
+          if [ -z "$utag" ]; then
+            echo "no upstream $UPSTREAM_RELEASE_PREFIX release found, nothing to do"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sha=$(gh api "repos/$UPSTREAM_REPO/commits/$utag" --jq .sha)
           tag="server-${sha:0:12}"
-          echo "upstream head: $sha"
+          echo "upstream release: $utag ($sha)"
           echo "upstream_sha=$sha" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
@@ -78,7 +85,7 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git remote add upstream "https://github.com/$UPSTREAM_REPO.git"
-          git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+          git fetch --no-tags upstream "${{ needs.check.outputs.upstream_sha }}"
           git merge --no-edit "${{ needs.check.outputs.upstream_sha }}"
 
       - name: Install Cuda Toolkit
